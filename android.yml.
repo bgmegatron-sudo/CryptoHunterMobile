@@ -1,0 +1,72 @@
+
+name: Build Crypto Hunter Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Prepare Android folders
+        shell: bash
+        run: |
+          mkdir -p app/src/main/java/com/cryptohunter/mobile
+
+          [ ! -f MainActivity.java ] || mv MainActivity.java app/src/main/java/com/cryptohunter/mobile/
+          [ ! -f TradingService.java ] || mv TradingService.java app/src/main/java/com/cryptohunter/mobile/
+          [ ! -f AndroidManifest.xml ] || mv AndroidManifest.xml app/src/main/
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.cryptohunter.mobile'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.cryptohunter.mobile'
+                  minSdk 26
+                  targetSdk 35
+                  versionCode 1
+                  versionName '0.1.0'
+              }
+          }
+          EOF
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CryptoHunterAI-Mobile-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
